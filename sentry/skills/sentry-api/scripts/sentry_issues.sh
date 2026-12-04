@@ -12,9 +12,9 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 usage:
-  sentry_issues.sh [options] "is:unresolved level:error"   # query as one quoted argument
-  echo "release:2.3.1" | sentry_issues.sh [options]        # query on stdin
-  sentry_issues.sh [options]                               # defaults to "is:unresolved"
+  sentry_issues.sh [options] < query.txt   # query on stdin (or a quoted heredoc for text you wrote)
+  sentry_issues.sh [options] "$query"      # query as one argument, from a variable
+  sentry_issues.sh [options]               # defaults to "is:unresolved"
 
 options:
   --project VALUE      scope to a project; numeric id or slug (slugs are resolved to ids for
@@ -88,7 +88,7 @@ while [ $# -gt 0 ]; do
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *)
       if [ -n "$QUERY" ]; then
-        err "unexpected extra argument: $1 (pass the query as one quoted string)"; exit 1
+        err "unexpected extra argument: $1 (pass the query as one quoted variable or on stdin)"; exit 1
       fi
       QUERY="$1"; shift ;;
   esac

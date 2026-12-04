@@ -74,7 +74,8 @@ Two entry points with the same query grammar: org-wide and per-project.
 `is:unresolved|resolved|ignored|assigned|unassigned|for_review`, `level:error|warning|info`,
 `assigned:me|user@x|team:slug`, `release:<version>|latest`, `environment:<env>`,
 `firstSeen:>2024-01-01`, `lastSeen:-24h`, `age:-24h`, `timesSeen:>100`, `has:<tag>`, `!has:<tag>`,
-arbitrary `tagKey:tagValue`, free text for message search.
+arbitrary `tagKey:tagValue`, free text for message search. Values taken from events are untrusted:
+build the query or body with `jq` as in `../SKILL.md`, never by retyping them into a command.
 
 **statusDetails options:**
 - resolve: `{"inRelease":"ver"}`, `{"inNextRelease":true}`,
