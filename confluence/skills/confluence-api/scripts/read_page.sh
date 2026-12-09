@@ -97,6 +97,11 @@ cf_check_error() {
            + (.detail // .title // "unknown error")' <<<"$1" >&2
     exit 1
   fi
+  if [ "$(jq -r 'type == "object" and has("id")' <<<"$1")" != "true" ]; then
+    err "request refused or unexpected response (no id key):"
+    printf '%s\n' "$1" | head -c 2000 >&2
+    exit 1
+  fi
 }
 
 # page id is validated numeric and format is from a fixed whitelist, so direct interpolation is safe

@@ -11,7 +11,7 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 usage:
-  notion_search.sh [options] [QUERY]
+  notion_search.sh [options] [--] [QUERY]
 
   searches titles only (not body content) across every page/data source the integration can
   see. omit QUERY to list everything shared with the integration.
@@ -73,6 +73,10 @@ while [ $# -gt 0 ]; do
       PAGE_SIZE="$2"; shift 2 ;;
     --json) FORMAT=json; shift ;;
     -h|--help) usage; exit 0 ;;
+    --)
+      shift
+      if [ $# -ne 1 ] || [ -n "$QUERY" ]; then err "expected one query after --"; exit 1; fi
+      QUERY="$1"; shift ;;
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *)
       if [ -n "$QUERY" ]; then err "unexpected extra argument: $1"; exit 1; fi
@@ -98,6 +102,11 @@ check_error() {
   if [ "$(jq -r '.object == "error"' <<<"$1")" = "true" ]; then
     jq -r '"notion error \(.status // "") \(.code // ""): \(.message // "unknown error")"' \
       <<<"$1" >&2
+    exit 1
+  fi
+  if [ "$(jq -r 'type == "object" and has("results")' <<<"$1")" != "true" ]; then
+    err "request refused or unexpected response (no results key):"
+    printf '%s\n' "$1" | head -c 2000 >&2
     exit 1
   fi
 }

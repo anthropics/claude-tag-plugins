@@ -112,6 +112,11 @@ gdrive_check_error() {
       <<<"$1" >&2
     exit 1
   fi
+  if [ "$(jq -r 'type == "object" and (has("files") or has("nextPageToken") or length == 0)' <<<"$1")" != "true" ]; then
+    err "request refused or unexpected response (no files key):"
+    printf '%s\n' "$1" | head -c 2000 >&2
+    exit 1
+  fi
 }
 
 FIELDS="nextPageToken,files(id,name,mimeType,modifiedTime,size)"

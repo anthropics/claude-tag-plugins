@@ -99,7 +99,7 @@ Key task fields (request via `opt_fields`): `name`, `notes`, `html_notes`, `comp
 
 - **`GET /tasks/{task_gid}/attachments`** — Attachments on a task (`name`, `download_url`, `view_url`, `host`).
 - **`GET /attachments/{attachment_gid}`** — One attachment's metadata.
-- **`POST /attachments`** — Upload. Use `multipart/form-data`, **not** JSON: `-F "parent=TASK_GID" -F "file=@/path/to/file"`. To attach an external link instead, send form fields `resource_subtype=external`, `parent`, `url`, `name`.
+- **`POST /attachments`** — Upload. Use `multipart/form-data`, **not** JSON, so call `curl` directly (the `asana` helper sets a JSON content type): `-F "parent=TASK_GID" -F "file=@-;filename=report.pdf;type=application/pdf" < /path/to/file`. Send the file on stdin with a plain name you typed and its `type` (`application/octet-stream` if unsure), never as `file=@NAME` or with the original name in `filename=`: curl reads `,`, `;` and `"` in a name as more files and options. For a file someone else named, get the path into `$f` (`find DIR -type f`, which skips symlinks) and use `< "$f"`. To attach an external link instead, send `--form-string` fields `resource_subtype=external`, `parent`, `url`, `name`.
 
 ## Custom fields
 

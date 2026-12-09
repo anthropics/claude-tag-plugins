@@ -61,7 +61,7 @@ Two entry points with the same query grammar: org-wide and per-project.
 - **`GET /api/0/organizations/{org}/issues/{issue_id}/`** — One issue. Includes `stats` (24h/30d series), `firstRelease`, `lastRelease`, `activity`, `userReportCount`.
 - **`PUT /api/0/organizations/{org}/issues/{issue_id}/`** — Update. Body: `{"status":"resolved"|"resolvedInNextRelease"|"unresolved"|"ignored","statusDetails":{...},"assignedTo":"user@x"|"team:<team_id>","hasSeen":bool,"isBookmarked":bool,"isSubscribed":bool,"isPublic":bool}`. The numeric team id comes from `GET /api/0/organizations/{org}/teams/`.
 - **`DELETE /api/0/organizations/{org}/issues/{issue_id}/`** — Delete (async).
-- **`PUT/DELETE /api/0/organizations/{org}/issues/`** — Bulk. Pass `?id=1&id=2` or `?query=is:ignored` to select. Same PUT body as single.
+- **`PUT/DELETE /api/0/organizations/{org}/issues/`** — Bulk. Pass `?id=1&id=2` or `?query=is:ignored` to select. With neither, it changes or deletes up to 1,000 unresolved issues; an empty `query=` matches resolved issues too. Same PUT body as single.
 - **`GET /api/0/organizations/{org}/issues/{issue_id}/events/`** — Events in the group. Params: `query` (filter within the group), `environment`, `statsPeriod`, `cursor`, `per_page`, `full=true` (include stack traces in list), `sample=true` (pseudo-random order).
 - **`GET /api/0/organizations/{org}/issues/{issue_id}/events/latest/`** — Latest event. Also `oldest/`, `recommended/`.
 - **`GET /api/0/organizations/{org}/issues/{issue_id}/tags/`** — Tag keys with counts.

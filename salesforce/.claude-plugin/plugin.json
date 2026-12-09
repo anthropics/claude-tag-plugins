@@ -1,6 +1,6 @@
 {
   "name": "salesforce",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Access Salesforce records — run SOQL queries, create, read, update, and delete objects.",
   "author": { "name": "Anthropic" },
   "homepage": "https://github.com/anthropics/claude-tag-plugins"

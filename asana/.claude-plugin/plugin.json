@@ -1,6 +1,6 @@
 {
   "name": "asana",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Access Asana tasks, projects, sections, and comments — list, search, create, and update.",
   "author": { "name": "Anthropic" },
   "homepage": "https://github.com/anthropics/claude-tag-plugins"

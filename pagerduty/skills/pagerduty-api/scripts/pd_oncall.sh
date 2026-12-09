@@ -122,6 +122,11 @@ pd_check() {
               then " — " + (.error.errors | join("; ")) else "" end)' <<<"$1" >&2
     exit 1
   fi
+  if [ "${2:-0}" -ge 400 ]; then
+    err "pagerduty error: http ${2}"
+    printf '%s\n' "$1" | head -c 2000 >&2
+    exit 1
+  fi
 }
 
 # resolve --service: id-shaped values used as-is, anything else looked up by name; the

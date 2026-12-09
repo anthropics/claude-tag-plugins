@@ -1,6 +1,6 @@
 {
   "name": "enterprise-search",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Access your company's knowledge index — search across all connected sources, read documents, and submit relevance feedback.",
   "author": { "name": "Anthropic" },
   "homepage": "https://github.com/anthropics/claude-tag-plugins"

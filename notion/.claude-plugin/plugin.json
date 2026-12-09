@@ -1,6 +1,6 @@
 {
   "name": "notion",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Search and read Notion pages, databases, and blocks; create and update pages, properties, and blocks.",
   "author": { "name": "Anthropic" },
   "homepage": "https://github.com/anthropics/claude-tag-plugins"

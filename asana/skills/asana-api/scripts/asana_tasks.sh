@@ -142,6 +142,11 @@ asana_check_error() {
       ([.errors[]?.message] | if length > 0 then join("; ") else "unknown error" end)' <<<"$1" >&2
     exit 1
   fi
+  if [ "$(jq -r 'type == "object" and has("data")' <<<"$1")" != "true" ]; then
+    err "request refused or unexpected response (no data key):"
+    printf '%s\n' "$1" | head -c 2000 >&2
+    exit 1
+  fi
 }
 
 # resolve --assignee me to the caller's gid (the assignee param wants a user id)

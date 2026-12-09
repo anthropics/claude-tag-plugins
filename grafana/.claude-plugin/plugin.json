@@ -1,6 +1,6 @@
 {
   "name": "grafana",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Access Grafana dashboards, datasource queries, alerts, annotations, and folders.",
   "author": { "name": "Anthropic" },
   "homepage": "https://github.com/anthropics/claude-tag-plugins"

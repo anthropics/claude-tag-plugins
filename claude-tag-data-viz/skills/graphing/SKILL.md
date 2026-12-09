@@ -87,6 +87,7 @@ These are the defaults of good charts. Deviate when the data argues for it.
 
 ## Gotchas the helpers exist for
 
+- Retrieved labels and values: load them from a file. Never retype them into a shell command, where the shell can run them.
 - Calendar gaps: a timeseries with missing days misleads on a continuous axis. `zero_fill_days` fills them with zero. Skip it when zeros would be the lie (sparse sampling rather than absence of events).
 - Rolling averages: `rolling_mean` is trailing, early points average what exists so far. Do not center it on data that ends today.
 - Log scales: bars whose value equals the axis minimum get zero height. `log_floor` gives a lower bound one decade down.
