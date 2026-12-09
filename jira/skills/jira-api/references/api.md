@@ -133,7 +133,7 @@ tree and concatenate `text` nodes.
 
 ## Attachments
 
-- **`POST /rest/api/3/issue/{keyOrId}/attachments`** — Upload. `Content-Type: multipart/form-data`, field name `file`, header `X-Atlassian-Token: no-check` (required — disables XSRF check). `curl -F "file=@path.png" -H "X-Atlassian-Token: no-check"`.
+- **`POST /rest/api/3/issue/{keyOrId}/attachments`** — Upload. `Content-Type: multipart/form-data`, field name `file`, header `X-Atlassian-Token: no-check` (required — disables XSRF check). `curl -F "file=@-;filename=screenshot.png;type=image/png" -H "X-Atlassian-Token: no-check" URL < path.png`. Send the file on stdin with a plain name you typed and its `type` (`application/octet-stream` if unsure), never as `file=@NAME` or with the original name in `filename=`: curl reads `,`, `;` and `"` in a name as more files and options. For a file someone else named, get the path into `$f` (`find DIR -type f`, which skips symlinks) and use `< "$f"`.
 - **`GET/DELETE /rest/api/3/attachment/{id}`** — Metadata / delete.
 - **`GET /rest/api/3/attachment/content/{id}`** — Download the raw bytes (303 redirect — use `-L`).
 - **`GET /rest/api/3/attachment/thumbnail/{id}`** — Thumbnail (images only).

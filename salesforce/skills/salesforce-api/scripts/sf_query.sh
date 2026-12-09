@@ -11,12 +11,12 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 usage:
-  sf_query.sh [options] "SELECT ..."           # soql as a single quoted argument
-  echo "SELECT ..." | sf_query.sh [options]    # soql on stdin
+  sf_query.sh [options] < query.txt   # soql on stdin (or a quoted heredoc for text you wrote)
+  sf_query.sh [options] "$query"      # soql as one argument, from a variable
 
 options:
   --all                include deleted/archived records (queryAll instead of query)
-  --max-rows N         stop fetching after N rows (default 10000; 0 = fetch everything)
+  --max-rows N         stop after N rows; stop paging a child list at N (default 10000; 0 = everything)
   --batch-size N       rows per page, 200-2000 (Sforce-Query-Options header; default: server)
   --json               emit one json object per row (jsonl) instead of tsv
   --instance-url URL   org instance url (defaults to $SALESFORCE_INSTANCE_URL)
@@ -80,7 +80,7 @@ while [ $# -gt 0 ]; do
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *)
       if [ -n "$SOQL" ]; then
-        err "unexpected extra argument: $1 (pass the soql as one quoted string)"; exit 1
+        err "unexpected extra argument: $1 (pass the soql as one quoted variable or on stdin)"; exit 1
       fi
       SOQL="$1"; shift ;;
   esac
@@ -126,6 +126,11 @@ sf_check_error() {
       <<<"$1" >&2
     exit 1
   fi
+  if [ "$(jq -r 'type == "object" and has("records")' <<<"$1")" != "true" ]; then
+    err "request refused or unexpected response (no records key):"
+    printf '%s\n' "$1" | head -c 2000 >&2
+    exit 1
+  fi
 }
 
 # jq defs: drop .attributes; flatten parent-relationship objects (have .attributes, no .records)
@@ -161,6 +166,61 @@ soql_cols() {
     | if length > 0 and all(test("^[A-Za-z][A-Za-z0-9_.]*$")) then . else empty end'
 }
 
+# a child subquery comes in pages too; print row $1 with the rest of its child lists fetched.
+# each list stops growing at --max-rows, with a warning.
+UNFINISHED='paths(type == "object" and has("records") and .done == false and .truncated != true)'
+fill_row() {
+  local row="$1" path next more got size cut
+  while :; do
+    path="$(jq -c "first(${UNFINISHED}) // empty" <<<"$row")"
+    [ -n "$path" ] || break
+    more="$(jq -c --argjson p "$path" 'getpath($p)' <<<"$row")"
+    size="$(jq -r '.totalSize // "?"' <<<"$more")"
+    got=0
+    cut=false
+    printf '%s\n' "$row" > "$CHILD_PAGES"
+    while [ "$(jq -r '.done' <<<"$more")" != "true" ]; do
+      got=$(( got + $(jq '.records | length' <<<"$more") ))
+      if [ "$MAX_ROWS" -gt 0 ] && [ "$got" -ge "$MAX_ROWS" ]; then
+        err "row $(jq -r '.Id // "?"' <<<"$row") ${path}: child list truncated at ${got} of ${size} (raise --max-rows, or 0 for all)"
+        cut=true
+        break
+      fi
+      next="$(jq -r '.nextRecordsUrl // empty' <<<"$more")"
+      case "$next" in
+        /*) ;;
+        *) err "child list is incomplete and has no usable next page: '${next}'"; exit 1 ;;
+      esac
+      more="$(sf_api "${INSTANCE_URL}${next}")" || exit $?
+      sf_check_error "$more"
+      printf '%s\n' "$more" >> "$CHILD_PAGES"
+    done
+    row="$(jq -cs --argjson p "$path" --argjson cut "$cut" '[.[1:][].records[]] as $rest | .[0]
+      | setpath($p; getpath($p) | .records += $rest | del(.nextRecordsUrl)
+                    | if $cut then .truncated = true else .done = true end)' "$CHILD_PAGES")"
+  done
+  printf '%s\n' "$row"
+}
+
+# complete the child lists of the first $1 rows of PAGE
+fill_children() {
+  local row rows
+  [ -n "$(jq -c "first(${UNFINISHED}) // empty" <<<"$PAGE")" ] || return 0
+  rows="$(jq -c --argjson take "$1" '.records[:$take][]' <<<"$PAGE")"
+  : > "$FILLED_ROWS"
+  while IFS= read -r row; do
+    case "$row" in
+      *'"done":false'*) fill_row "$row" ;;
+      *) printf '%s\n' "$row" ;;
+    esac
+  done <<<"$rows" >> "$FILLED_ROWS"
+  PAGE="$(jq -c --slurpfile rows "$FILLED_ROWS" --argjson take "$1" '.records = $rows + .records[$take:]' <<<"$PAGE")"
+}
+
+CHILD_PAGES="$(mktemp)"
+FILLED_ROWS="$(mktemp)"
+trap 'rm -f "$CHILD_PAGES" "$FILLED_ROWS"' EXIT
+
 PAGE="$(sf_api -G "${INSTANCE_URL}/services/data/${API_VERSION}/${ENDPOINT}" \
   --data-urlencode "q=${SOQL}")"
 sf_check_error "$PAGE"
@@ -181,6 +241,7 @@ while :; do
   fi
 
   if [ "$TAKE" -gt 0 ]; then
+    fill_children "$TAKE"
     if [ "$FORMAT" = "json" ]; then
       jq -c --argjson take "$TAKE" "${FLATTEN} .records[:\$take][] | flat" <<<"$PAGE"
     else
@@ -214,7 +275,8 @@ while :; do
     fi
     break
   fi
-  if [ "$DONE" = "true" ] || [ -z "$NEXT" ]; then break; fi
+  if [ "$DONE" = "true" ]; then break; fi
+  if [ -z "$NEXT" ]; then err "results are incomplete: got ${FETCHED} of ${TOTAL} rows and no next page"; exit 1; fi
   # nextRecordsUrl is a full path under the instance url — do not prefix the api version again.
   # require a leading / so a compromised response can't redirect the bearer token off-host.
   case "$NEXT" in

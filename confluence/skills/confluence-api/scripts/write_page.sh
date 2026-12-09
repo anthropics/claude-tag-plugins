@@ -3,16 +3,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # create or safely update a confluence cloud page over the v2 rest api with curl + jq.
 # handles the read-modify-write cycle that trips up ad-hoc curl: resolves the space key to its
-# numeric id, reads the current version before every update, bumps version.number, sends ids as
-# json strings, builds the body with jq (no hand-escaped xhtml), and retries once on a 409
-# version race. generic to any confluence cloud site — everything instance-specific is env/flags.
+# numeric id, refuses to replace a page that changed since you read it, bumps version.number, sends
+# ids as json strings, builds the body with jq (no hand-escaped xhtml), and retries an append or
+# prepend once on a 409 version race. generic to any confluence cloud site — everything instance-specific is env/flags.
 
 set -euo pipefail
 
 usage() {
   cat <<'EOF'
 usage:
-  write_page.sh --page ID    [--title T] [mode] [body] [--message M]   # update an existing page
+  write_page.sh --page ID --base-version N [--title T] [body] [--message M]   # replace a page
+  write_page.sh --page ID --append|--prepend [body] [--message M]   # add to a page
   write_page.sh --space KEY  --title T [--parent ID] [body]            # create a new page
 
 body (storage xhtml by default; one of):
@@ -20,12 +21,15 @@ body (storage xhtml by default; one of):
   (stdin)                    read the body from stdin when --body-file is not given
 
 mode (update only; default is replace):
-  --replace                  overwrite the page body with the supplied body (default)
+  --replace                  overwrite the page body with the supplied body (default);
+                             needs --base-version
   --append                   append the supplied body after the current body (storage only)
   --prepend                  prepend the supplied body before the current body (storage only)
 
 options:
   --page ID                  numeric id of an existing page to update
+  --base-version N           page version you read before writing the new body (read_page.sh
+                             prints it); the write is refused if the page has changed since
   --space KEY                space key (e.g. ENG) to create a new page in — resolved to its id
   --title TITLE              page title (required with --space; optional override with --page)
   --parent ID                numeric id of the parent page (create only; omit for space homepage)
@@ -43,7 +47,7 @@ output:
   one json object on stdout: {id, version, url}. diagnostics and api errors go to stderr.
 
 exit codes:
-  0 success    1 request refused, api error, or 409 after one retry
+  0 success    1 request refused, api error, or the page changed since --base-version
 EOF
 }
 
@@ -64,12 +68,16 @@ BODY_FILE=""
 REPR="storage"
 MODE="replace"
 MESSAGE=""
+BASE_VER=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --page)
       PAGE_ID="${2:-}"; shift 2
       case "$PAGE_ID" in ''|*[!0-9]*) err "--page needs a numeric id"; exit 1 ;; esac ;;
+    --base-version)
+      BASE_VER="${2:-}"; shift 2
+      case "$BASE_VER" in ''|*[!0-9]*) err "--base-version needs a version number"; exit 1 ;; esac ;;
     --space)
       SPACE_KEY="${2:-}"; shift 2
       [ -n "$SPACE_KEY" ] || { err "--space needs a space key"; exit 1; } ;;
@@ -120,6 +128,9 @@ fi
 if [ -n "$SPACE_KEY" ] && [ "$MODE" != "replace" ]; then
   err "--append/--prepend only apply when updating (--page)"; exit 1
 fi
+if [ -n "$PAGE_ID" ] && [ "$MODE" = "replace" ] && [ -z "$BASE_VER" ]; then
+  err "replacing a page needs --base-version N, the version you read (read_page.sh prints it)"; exit 1
+fi
 if [ "$MODE" != "replace" ] && [ "$REPR" != "storage" ]; then
   err "--append/--prepend only work with --representation storage"; exit 1
 fi
@@ -129,6 +140,13 @@ if [ -n "$BODY_FILE" ]; then
   NEW_BODY="$(cat -- "$BODY_FILE")"
 elif [ ! -t 0 ]; then
   NEW_BODY="$(cat)"
+  # a new title plus text with no xhtml tag is most often the rest of a `while read` loop's list
+  if [ -n "$PAGE_ID" ] && [ -n "$TITLE" ] && [ "$REPR" = "storage" ] &&
+    [[ "$NEW_BODY" == *[![:space:]]* && "$NEW_BODY" != *'<'[[:alpha:]]*'>'* ]]; then
+    err "stdin has no xhtml tag, so nothing was written. in a 'while read' loop stdin is the rest of the list."
+    err "to rename, send the current text (read_page.sh --format storage) with --body-file."
+    exit 1
+  fi
 else
   err "no body supplied (use --body-file or pipe it on stdin)"; exit 1
 fi
@@ -211,11 +229,20 @@ read_current() {
   if [ -z "$CUR_VER" ] || [ -z "$CUR_TITLE" ]; then
     err "page ${PAGE_ID}: read came back without a version/title — refusing to write"; exit 1
   fi
+  case "$CUR_VER" in *[!0-9]*) err "page $PAGE_ID: version is not a number — refusing to write"; exit 1 ;; esac
+  if [ "$MODE" != "replace" ] && [ "$(jq -r '.body.storage.value | type' <<<"$RESP_BODY")" != "string" ]; then
+    err "page $PAGE_ID: read came back without its text — refusing to write"; exit 1
+  fi
 }
 
 ATTEMPT=1
 while :; do
   read_current
+  if [ -n "$BASE_VER" ] && [ "$CUR_VER" != "$BASE_VER" ]; then
+    err "page ${PAGE_ID} is at v${CUR_VER}, not v${BASE_VER}: someone edited it. nothing was written."
+    err "read the page again (--format storage), redo your change on the new text, and pass the new version."
+    exit 1
+  fi
   NEXT_VER=$(( CUR_VER + 1 ))
   USE_TITLE="${TITLE:-$CUR_TITLE}"
   err "page ${PAGE_ID}: '${CUR_TITLE}' at v${CUR_VER} -> v${NEXT_VER} (${MODE}, attempt ${ATTEMPT})"
@@ -233,7 +260,7 @@ while :; do
   cf_req PUT "${BASE}/api/v2/pages/${PAGE_ID}" "$REQ"
   if [ "$RESP_CODE" -lt 300 ]; then break; fi
   if [ "$RESP_CODE" = "409" ] && [ "$ATTEMPT" -lt 2 ]; then
-    err "409 conflict (version race) — re-reading and retrying once"
+    err "409 conflict (version race) — re-reading the page"
     ATTEMPT=2
     continue
   fi

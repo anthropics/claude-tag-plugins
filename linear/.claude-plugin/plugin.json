@@ -1,6 +1,6 @@
 {
   "name": "linear",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Access Linear issues, projects, cycles, and teams.",
   "author": { "name": "Anthropic" },
   "homepage": "https://github.com/anthropics/claude-tag-plugins"

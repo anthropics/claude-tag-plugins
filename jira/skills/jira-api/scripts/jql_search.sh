@@ -12,8 +12,8 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 usage:
-  jql_search.sh [options] "project = PROJ AND ..."   # jql as a single quoted argument
-  echo "project = PROJ ..." | jql_search.sh [opts]   # jql on stdin
+  jql_search.sh [options] < query.txt   # jql on stdin (or a quoted heredoc for text you wrote)
+  jql_search.sh [options] "$query"      # jql as one argument, from a variable
 
   the jql must be bounded (at least one filter clause); a bare ORDER BY ... -> 400 from the api.
 
@@ -77,7 +77,7 @@ while [ $# -gt 0 ]; do
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *)
       if [ -n "$JQL" ]; then
-        err "unexpected extra argument: $1 (pass the jql as one quoted string)"; exit 1
+        err "unexpected extra argument: $1 (pass the jql as one quoted variable or on stdin)"; exit 1
       fi
       JQL="$1"; shift ;;
   esac
@@ -119,6 +119,11 @@ jira_check_error() {
         ) | if length > 0 then join("; ") else "unknown error" end )' <<<"$1" >&2
     exit 1
   fi
+  if [ "$(jq -r 'type == "object" and has("issues")' <<<"$1")" != "true" ]; then
+    err "request refused or unexpected response (no issues key):"
+    printf '%s\n' "$1" | head -c 2000 >&2
+    exit 1
+  fi
 }
 
 # build a request body; nextPageToken is only sent when non-empty
@@ -153,9 +158,15 @@ URL="${BASE}/rest/api/3/search/jql"
 TOKEN_NEXT=""
 FETCHED=0
 HEADER_DONE=0
+HDR="$(mktemp)"
+trap 'rm -f "$HDR"' EXIT
 
 while :; do
-  PAGE="$(jira_api -X POST "$URL" -d "$(jira_body "$TOKEN_NEXT")")"
+  PAGE="$(jira_api -D "$HDR" -X POST "$URL" -d "$(jira_body "$TOKEN_NEXT")")"
+  # jira answers a rejected login with 200 and no issues; only this header says so
+  if grep -qiE '^x-seraph-loginreason:.*(failed|denied)' "$HDR"; then
+    err "jira rejected the login, so the results were not used"; exit 1
+  fi
   jira_check_error "$PAGE"
 
   # defer the tsv header until the first request has succeeded so failed runs emit nothing on stdout

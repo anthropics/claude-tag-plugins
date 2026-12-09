@@ -191,6 +191,11 @@ hs_check_error() {
     jq -r '"hubspot error \(.category // "?"): \(.message // "unknown error")"' <<<"$1" >&2
     exit 1
   fi
+  if [ "$(jq -r 'type == "object" and has("results")' <<<"$1")" != "true" ]; then
+    err "request refused or unexpected response (no results key):"
+    printf '%s\n' "$1" | head -c 2000 >&2
+    exit 1
+  fi
 }
 
 SEARCH_URL="${BASE_URL%/}/crm/v3/objects/$(hs_urlenc "$OBJECT")/search"

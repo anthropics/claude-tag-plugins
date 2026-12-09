@@ -11,8 +11,8 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 usage:
-  snow_query.sh [options] "SELECT ..."           # sql as a single quoted argument
-  echo "SELECT ..." | snow_query.sh [options]    # sql on stdin
+  snow_query.sh [options] < query.txt   # sql on stdin (or a quoted heredoc for text you wrote)
+  snow_query.sh [options] "$query"      # sql as one argument, from a variable
 
 options:
   --warehouse NAME     warehouse to run on (required for anything that scans data)
@@ -108,7 +108,7 @@ while [ $# -gt 0 ]; do
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *)
       if [ -n "$SQL" ]; then
-        err "unexpected extra argument: $1 (pass the sql as one quoted string)"; exit 1
+        err "unexpected extra argument: $1 (pass the sql as one quoted variable or on stdin)"; exit 1
       fi
       SQL="$1"; shift ;;
   esac
@@ -203,6 +203,12 @@ if [ "$NUM_COLS" = "0" ]; then
 fi
 
 COLS="$(jq -c '[.resultSetMetaData.rowType[].name]' <<<"$RESP")"
+# columns can share a name (a join); number them, or json keeps only the last one
+if [ "$FORMAT" = "json" ]; then
+  COLS="$(jq -c '. as $all | reduce (.[] | . // "") as $n ([]; . as $o | . + [first(
+    $n, ("\($n) (\(range(2; 1e9)))" | select(. as $c | $all | index([$c]) | not))
+    | select(. as $c | $o | index([$c]) | not))])' <<<"$COLS")"
+fi
 if [ "$FORMAT" = "tsv" ]; then jq -r '. | @tsv' <<<"$COLS"; fi
 
 # print up to $2 rows from page $1; cells are already strings in the api, nulls -> "" for tsv

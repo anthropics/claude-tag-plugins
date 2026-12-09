@@ -11,9 +11,9 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 usage:
-  dd_logs.sh [options] "service:web status:error"   # query as a single quoted argument
-  echo "service:web ..." | dd_logs.sh [options]     # query on stdin
-  dd_logs.sh [options]                              # no query -> "*" (everything in the window)
+  dd_logs.sh [options] < query.txt   # query on stdin (or a quoted heredoc for text you wrote)
+  dd_logs.sh [options] "$query"      # query as one argument, from a variable
+  dd_logs.sh [options]               # no query -> "*" (everything in the window)
 
 options:
   --from WHEN      start of the time window (default now-15m). accepts datadog relative syntax
@@ -102,7 +102,7 @@ while [ $# -gt 0 ]; do
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *)
       if [ -n "$QUERY" ]; then
-        err "unexpected extra argument: $1 (pass the query as one quoted string)"; exit 1
+        err "unexpected extra argument: $1 (pass the query as one quoted variable or on stdin)"; exit 1
       fi
       QUERY="$1"; shift ;;
   esac
@@ -182,6 +182,10 @@ while :; do
   BODY="$(build_body "$WANT" "$CURSOR")"
   PAGE="$(dd_api -X POST "$URL" -d "$BODY")"
   dd_check_error "$PAGE"
+  # datadog answers 200 with part of the events when it runs out of time or doesn't know an index
+  WARN="$(jq -r '(.meta.warnings[]? | objects | "warning: \(.title // .code) (\(.detail // ""))"),
+    (select(.meta.status == "timeout") | "warning: datadog ran out of time, so events may be missing")' <<<"$PAGE")"
+  if [ -n "$WARN" ] && [ "$WARN" != "${WARNED:-}" ]; then err "$WARN"; WARNED="$WARN"; fi
 
   if [ "$FORMAT" = "tsv" ] && [ "$HEADER_PRINTED" = "false" ]; then
     printf 'timestamp\tstatus\tservice\thost\tmessage\n'

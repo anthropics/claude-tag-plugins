@@ -113,6 +113,11 @@ sentry_check_error() {
     jq -r '"sentry error: \(.detail // "unknown error")"' <<<"$1" >&2
     exit 1
   fi
+  if [ "$(jq -r 'type' <<<"$1")" != "array" ]; then
+    err "request refused or unexpected response (not a list of issues):"
+    printf '%s\n' "$1" | head -c 2000 >&2
+    exit 1
+  fi
 }
 
 HDR="$(mktemp)"

@@ -157,7 +157,9 @@ sentry -X PUT "$ISSUE_URL" -H "Content-Type: application/json" \
   -d '{"assignedTo": "user@example.com"}'
 ```
 
-Bulk updates hit the list endpoint with `?id=1&id=2&id=3` and the same body.
+Bulk updates hit the list endpoint with `?id=1&id=2&id=3` and the same body. **Check first that your list
+of ids isn't empty**: without an `id`, Sentry changes up to 1,000 issues that match `query`, and without a
+`query` up to 1,000 unresolved ones. An empty `query=` matches resolved issues too.
 
 ### 6. Tag distribution for an issue
 

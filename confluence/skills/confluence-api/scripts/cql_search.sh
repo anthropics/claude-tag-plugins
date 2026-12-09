@@ -12,8 +12,8 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 usage:
-  cql_search.sh [options] 'type = page AND text ~ "term"'   # cql as a single quoted argument
-  echo 'CQL...' | cql_search.sh [options]                   # cql on stdin
+  cql_search.sh [options] < query.txt   # cql on stdin (or a quoted heredoc for text you wrote)
+  cql_search.sh [options] "$query"      # cql as one argument, from a variable
 
 options:
   --space KEY      scope the query to one space (wraps the cql as: space = KEY AND (CQL))
@@ -76,7 +76,7 @@ while [ $# -gt 0 ]; do
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *)
       if [ -n "$CQL" ]; then
-        err "unexpected extra argument: $1 (pass the cql as one quoted string)"; exit 1
+        err "unexpected extra argument: $1 (pass the cql as one quoted variable or on stdin)"; exit 1
       fi
       CQL="$1"; shift ;;
   esac
@@ -105,6 +105,11 @@ cf_check_error() {
   fi
   if [ "$(jq -r 'type == "object" and has("statusCode")' <<<"$1")" = "true" ]; then
     jq -r '"confluence error \(.statusCode // ""): \(.message // "unknown error")"' <<<"$1" >&2
+    exit 1
+  fi
+  if [ "$(jq -r 'type == "object" and has("results")' <<<"$1")" != "true" ]; then
+    err "request refused or unexpected response (no results key):"
+    printf '%s\n' "$1" | head -c 2000 >&2
     exit 1
   fi
 }

@@ -11,8 +11,8 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 usage:
-  rs_query.sh [options] "SELECT ..."           # sql as a single quoted argument
-  echo "SELECT ..." | rs_query.sh [options]    # sql on stdin
+  rs_query.sh [options] < query.txt   # sql on stdin (or a quoted heredoc for text you wrote)
+  rs_query.sh [options] "$query"      # sql as one argument, from a variable
 
 options:
   --param NAME=VALUE   named query parameter, repeatable. referenced as :NAME in the sql. all
@@ -90,7 +90,7 @@ while [ $# -gt 0 ]; do
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *)
       if [ -n "$SQL" ]; then
-        err "unexpected extra argument: $1 (pass the sql as one quoted string)"; exit 1
+        err "unexpected extra argument: $1 (pass the sql as one quoted variable or on stdin)"; exit 1
       fi
       SQL="$1"; shift ;;
   esac
@@ -225,6 +225,12 @@ while :; do
 
   if [ "$PAGE_NUM" -eq 0 ]; then
     COLS="$(jq -c '[.ColumnMetadata[]?.name]' <<<"$PAGE")"
+    # columns can share a name (COUNT(*), COUNT(DISTINCT x)); number them, or json keeps only the last one
+    if [ "$FORMAT" = "json" ]; then
+      COLS="$(jq -c '. as $all | reduce (.[] | . // "") as $n ([]; . as $o | . + [first(
+        $n, ("\($n) (\(range(2; 1e9)))" | select(. as $c | $all | index([$c]) | not))
+        | select(. as $c | $o | index([$c]) | not))])' <<<"$COLS")"
+    fi
     if [ "$FORMAT" = "tsv" ]; then jq -r '. | @tsv' <<<"$COLS"; fi
   fi
   PAGE_NUM=$(( PAGE_NUM + 1 ))

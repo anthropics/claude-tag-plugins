@@ -39,7 +39,7 @@ v2 API is under `/api/v2/`; v1 (legacy + CQL search) is under `/rest/api/`. Offi
 - **`GET /api/v2/pages`** — List all pages. Params: `id` (comma-sep), `space-id`, `status` (`current`/`archived`/`deleted`/`trashed`), `title`, `body-format`, `sort` (`id`/`created-date`/`modified-date`/`title`, prefix `-` for desc), `cursor`, `limit` (max 250).
 - **`GET /api/v2/pages/{id}`** — One page. Params: `body-format`, `get-draft` (bool), `version` (number — fetch a historical version), `include-labels`, `include-properties`, `include-operations`, `include-likes`, `include-versions`, `include-version`, `include-favorited-by-current-user-status`.
 - **`POST /api/v2/pages`** — Create. Body: `{"spaceId","status":"current"|"draft","title","parentId","body":{"representation","value"}}`. `spaceId` and `parentId` are numeric strings. Title unique per space.
-- **`PUT /api/v2/pages/{id}`** — Update. Body: `{"id","status","title","spaceId","parentId","body":{...},"version":{"number":<current+1>,"message"}}`. Increment version or get `409`.
+- **`PUT /api/v2/pages/{id}`** — Update. Body: `{"id","status","title","spaceId","parentId","body":{...},"version":{"number":<version you read + 1>,"message"}}`. Increment version or get `409`.
 - **`DELETE /api/v2/pages/{id}`** — Move to trash (soft delete). Params: `purge` (bool — permanent, requires admin), `draft` (bool — delete a draft).
 - **`GET /api/v2/pages/{id}/children`** — **Deprecated**, use `/direct-children`. Child pages only. Params: `cursor`, `limit`, `sort`.
 - **`GET /api/v2/pages/{id}/descendants`** — All descendants. Params: `depth` (1–10, default 2), `limit`, `cursor`.
@@ -103,7 +103,7 @@ Two types: **footer** (page-level thread at the bottom) and **inline** (anchored
 
 - **`GET /api/v2/footer-comments`** — All footer comments you can see. Params: `body-format`, `sort`, `cursor`, `limit`.
 - **`POST /api/v2/footer-comments`** — Create. Body: `{"pageId"|"blogPostId"|"parentCommentId"|"attachmentId"|"customContentId","body":{...}}`. Exactly one parent field.
-- **`GET/PUT/DELETE /api/v2/footer-comments/{id}`** — One comment. PUT body: `{"version":{"number":<current+1>},"body":{...}}`.
+- **`GET/PUT/DELETE /api/v2/footer-comments/{id}`** — One comment. PUT body: `{"version":{"number":<version you read + 1>},"body":{...}}`.
 - **`GET /api/v2/footer-comments/{id}/children`** — Replies in the thread.
 - **`GET /api/v2/footer-comments/{id}/operations`** — Permitted operations.
 - **`GET /api/v2/footer-comments/{id}/likes/count`** — Likes.
@@ -290,7 +290,7 @@ keys (`ENG`) — v2 needs the numeric ID (look it up via `?keys=ENG`). v2 body f
 returns `400` ("A page with this title already exists").
 
 **Version bumps are required on PUT.** Every PUT to pages, blog posts, comments, properties must
-carry `version.number` one greater than the current version. Forgetting this is the #1 source of
+carry `version.number` one greater than the version you read. Forgetting this is the #1 source of
 `409 Conflict`.
 
 **Deletes are soft.** DELETE moves to trash by default. `?purge=true` is permanent (admin only) and

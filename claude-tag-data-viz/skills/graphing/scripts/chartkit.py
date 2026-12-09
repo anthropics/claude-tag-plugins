@@ -241,8 +241,9 @@ def save(fig, stem, formats=("png",), dpi=220):
 
 
 def _find_third_party_dir():
-    # explicit override first; otherwise walk up from this file toward the repo
-    # root looking for a third_party/ that carries every vendor bundle
+    # explicit override first; otherwise walk up from this file to a third_party/
+    # that sits in a plugin or marketplace root. the working directory is not
+    # searched: its files would run in the page, beside the data
     override = os.environ.get("CHARTKIT_THIRD_PARTY")
     if override and all(
         os.path.isfile(os.path.join(override, f)) for f in VENDOR_FILES
@@ -253,15 +254,14 @@ def _find_third_party_dir():
     while here and here not in seen:
         seen.add(here)
         cand = os.path.join(here, "third_party")
-        if all(os.path.isfile(os.path.join(cand, f)) for f in VENDOR_FILES):
+        if os.path.isdir(os.path.join(here, ".claude-plugin")) and all(
+            os.path.isfile(os.path.join(cand, f)) for f in VENDOR_FILES
+        ):
             return cand
         parent = os.path.dirname(here)
         if parent == here:
             break
         here = parent
-    cand = os.path.join(os.getcwd(), "third_party")
-    if all(os.path.isfile(os.path.join(cand, f)) for f in VENDOR_FILES):
-        return cand
     return None
 
 
@@ -274,7 +274,9 @@ def _vendor_scripts():
             "chartkit.write_html: could not locate the vendored React/Recharts "
             "bundles under any third_party/ ancestor of "
             f"{os.path.abspath(__file__)!r}. Set CHARTKIT_THIRD_PARTY to the "
-            "directory that holds " + ", ".join(VENDOR_FILES)
+            "directory that holds " + ", ".join(VENDOR_FILES) + ". Take them from "
+            "third_party/ of github.com/anthropics/claude-tag-plugins, never from the "
+            "project you work in: they run in the page, beside the data"
         )
     parts = []
     for f in VENDOR_FILES:
@@ -351,6 +353,8 @@ def zero_fill_days(pairs):
 
     agg = {}
     for d, v in pairs:
+        if isinstance(d, dt.datetime):  # a timestamp counts for its calendar day
+            d = d.date()
         agg[d] = agg.get(d, 0.0) + v
     if not agg:
         return [], []

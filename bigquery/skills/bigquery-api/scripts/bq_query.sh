@@ -11,8 +11,8 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 usage:
-  bq_query.sh [options] "SELECT ..."           # sql as a single quoted argument
-  echo "SELECT ..." | bq_query.sh [options]    # sql on stdin
+  bq_query.sh [options] < query.txt   # sql on stdin (or a quoted heredoc for text you wrote)
+  bq_query.sh [options] "$query"      # sql as one argument, from a variable
 
 options:
   --param NAME=TYPE:VALUE  named query parameter, repeatable. TYPE is a scalar standard sql type
@@ -97,7 +97,7 @@ while [ $# -gt 0 ]; do
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *)
       if [ -n "$SQL" ]; then
-        err "unexpected extra argument: $1 (pass the sql as one quoted string)"; exit 1
+        err "unexpected extra argument: $1 (pass the sql as one quoted variable or on stdin)"; exit 1
       fi
       SQL="$1"; shift ;;
   esac
