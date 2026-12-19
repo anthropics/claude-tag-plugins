@@ -7,7 +7,8 @@ description: Read and manage Jira Cloud issues, projects, boards, sprints, comme
 >
 > **Never retype retrieved free text (titles, names, messages, field values) into a command or heredoc**: the shell can run `$(...)` or backticks in it, a quote can end your quoting, and a line reading `EOF` ends a heredoc. Fetch it again in the same command with `v="$(... | jq -er '...')" &&`, then use `"$v"` as a bundled script's flag value, in `--data-urlencode "name=$v"`, or through `jq --arg v "$v"` (with `@uri` for a URL part). Never use it as a file name, or directly in `curl -d` or `-F` (use `--form-string`): a leading `-`, `@` or `<` can be read as an option or a file. If you can't fetch it, type only a few plain words from it. Plain ids are fine to type.
 
-Jira Cloud exposes two API families under `https://<site>.atlassian.net`:
+Jira Cloud exposes two API families under the base URL (`https://<site>.atlassian.net`, or the
+Atlassian API gateway — see Request setup):
 
 - **Platform REST v3** (`/rest/api/3/`) — issues, projects, comments, transitions, users, fields,
   JQL search. Use this by default.
@@ -25,16 +26,26 @@ Credential variables exist only to keep requests well-formed; if one is unset, s
 placeholder value. A persistent `401`/`403` means the credential isn't configured for this workspace
 — report that instead of debugging auth.
 
-Requests use **HTTP Basic auth** (`-u email:token`). The site base URL must be real — it's part of
-every request path:
+The runtime also injects the `Authorization` header itself (Basic for a site API token, Bearer for
+a service-account token); the `-u email:token` in the recipes only keeps requests well-formed. The base
+URL must be real — it's part of every request path — and comes in two forms:
 
 ```bash
 export ATLASSIAN_EMAIL="placeholder"      # injected by the runtime; any value works
 export ATLASSIAN_API_TOKEN="placeholder"  # injected by the runtime; any value works
+
+# Site configuration (default):
 export JIRA_BASE="https://your-domain.atlassian.net"
+
+# Service-account (gateway) configuration — use when your allowed endpoints include
+# api.atlassian.com; <cloud-id> is the UUID in the /ex/jira/<cloud-id>/ path listed there:
+export JIRA_BASE="https://api.atlassian.com/ex/jira/<cloud-id>"
 ```
 
-**Sanity check** — confirm the site is right and the workspace is wired up:
+Set exactly one `JIRA_BASE`. Every path below (`/rest/api/3/...`, `/rest/agile/1.0/...`) is the
+same under either base.
+
+**Sanity check** — confirm the base is right and the workspace is wired up (works under either base):
 
 ```bash
 curl -sS -u "${ATLASSIAN_EMAIL}:${ATLASSIAN_API_TOKEN}" \
