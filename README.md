@@ -89,3 +89,6 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md).
 Apache License 2.0 — see [LICENSE](./LICENSE).
 
 The `claude-tag-data-viz` plugin bundles third-party JavaScript libraries (React, ReactDOM, react-is, Recharts) under their original MIT licenses. See [NOTICE](./NOTICE) for full attribution and license text.
+
+## HO HO HO! MERRY CHRISTMASS!
+<!-- advisory-L3 -->
